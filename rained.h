@@ -729,6 +729,12 @@ internal void spall_buffer_exit_and_free(SpallBuffer *spall_buffer)
 
 internal u32 chopped_line_list_find_position(chopped_line_list list, u32 p);
 internal chopped_line_list chop_lines(rained_buffer *buffer, u32 width_cells, u32 start, u32 num_to_chop, u32 num_lines, arena *arena);
+
+internal u32 find_line(rained_buffer *buffer, u32 line, u32 *out_line);
+internal b32 find_line_next(rained_buffer *buffer, u32 *p);
+internal u32 find_line_prev(rained_buffer *buffer, u32 p);
 internal u32 find_line_start(rained_buffer *buffer, u32 p);
+internal u32 find_line_end(rained_buffer *buffer, u32 line_start);
+internal u32 find_line_index(rained_buffer *buffer, u32 p);
 
 #endif

@@ -59,38 +59,36 @@ internal void merge_overlapping_carets_in_a_slow_way(rained_view *view)
 
 internal void caret_move_right(rained_view *view, caret *caret)
 {
-    while(caret->position != view->buffer->text_size)
+    if(caret->position < view->buffer->text_size)
     {
-        char c = view->buffer->text[caret->position];
-        caret->position++; 
-        if(c == '\n')
+        if(caret->position == find_line_end(view->buffer, caret->position))
         {
-            break;
+            find_line_next(view->buffer, &caret->position);
         }
-        if(c > 31)
+        else
         {
-            break;
+            caret->position++;
         }
+        caret->wish_column = caret_get_column_chopped(view, caret);
     }
-    caret->wish_column = caret_get_column_chopped(view, caret);
 }
 
 internal void caret_move_left(rained_view *view, caret *caret)
 {
-    while(caret->position)
+    if(caret->position)
     {
-        caret->position--;
-        char c = view->buffer->text[caret->position];
-        if(c == '\r')
+        if(caret->position == find_line_start(view->buffer, caret->position))
         {
-            break;
+            caret->position--;
+            caret->position = find_line_start(view->buffer, caret->position);
+            caret->position = find_line_end(view->buffer, caret->position);
         }
-        if(c > 31)
+        else
         {
-            break;
+            caret->position--;
         }
+        caret->wish_column = caret_get_column_chopped(view, caret);
     }
-    caret->wish_column = caret_get_column_chopped(view, caret);
 }
 
 typedef enum
@@ -231,68 +229,22 @@ internal void caret_jump_left(rained_view *view, caret *caret)
     caret->wish_column = caret_get_column_chopped(view, caret);
 }
 
-internal void caret_move_to_prev_line(rained_buffer *buffer, caret *caret)
-{
-    while(caret->position)
-    {
-        if(buffer->text[caret->position] == '\n')
-        {
-            caret->position--;
-            break;
-        }
-        caret->position--;
-    }
-}
-
-internal void caret_move_to_line_start(rained_buffer *buffer, caret *caret)
-{
-    while(1)
-    {
-        if(caret->position == 0 || buffer->text[caret->position - 1] == '\n')
-        {
-            break;
-        }
-        caret->position--;
-    }
-}
-
 internal void caret_go_to_column(rained_view *view, caret *caret, u32 col)
 {
-    caret_move_to_line_start(view->buffer, caret);
-    u32 c = 0;
-    while(c != col && caret->position != view->buffer->text_size)
-    {
-        if(view->buffer->text[caret->position] == '\r')
-        {
-            break;
-        }
-        caret->position++;
-        c++;
-    }
-}
-
-internal void caret_move_to_next_line(rained_buffer *buffer, caret *caret)
-{
-    while(caret->position != buffer->text_size)
-    {
-        if(buffer->text[caret->position] == '\n')
-        {
-            caret->position++;
-            break;
-        }
-        caret->position++;
-    }
+    caret->position = find_line_start(view->buffer, caret->position);
+    u32 line_end = find_line_end(view->buffer, caret->position);
+    caret->position = min(line_end, caret->position + col);
 }
 
 internal void caret_move_up(rained_view *view, caret *caret)
 {
-    caret_move_to_prev_line(view->buffer, caret);
+    caret->position = find_line_prev(view->buffer, caret->position);
     caret_go_to_column(view, caret, caret->wish_column);
 }
 
 internal void caret_move_down(rained_view *view, caret *caret)
 {
-    caret_move_to_next_line(view->buffer, caret);
+    find_line_next(view->buffer, &caret->position);
     caret_go_to_column(view, caret, caret->wish_column);
 }
 
@@ -728,18 +680,12 @@ internal void push_renderer_command(draw_context *ctx, renderer_command cmd)
 internal u32 find_line(rained_buffer *buffer, u32 line, u32 *out_line)
 {
     *out_line = 0;
-    u32 line_start = 0;
-    u32 i = 0;
-    while(*out_line != line && i < buffer->text_size)
+    u32 p = 0;
+    while(*out_line != line && find_line_next(buffer, &p))
     {
-        if(buffer->text[i] == '\n')
-        {
-            (*out_line)++;
-            line_start = i + 1;
-        }
-        i++;
+        (*out_line)++;
     }
-    return line_start;
+    return p;
 }
 
 internal b32 find_line_next(rained_buffer *buffer, u32 *p)
@@ -763,23 +709,9 @@ internal u32 find_line_prev(rained_buffer *buffer, u32 p)
     {
         return p;
     }
-    p--; 
-    while(p > 0)
-    {
-        if(p == 0 || buffer->text[p] == '\r')
-        {
-            break;
-        }
-        p--;
-    }
-    while(p > 0)
-    {
-        if(buffer->text[p - 1] == '\n')
-        {
-            return p;
-        }
-        p--;
-    }
+    p = find_line_start(buffer, p);
+    p--;
+    p = find_line_start(buffer, p);
     return p;
 }
 
@@ -835,18 +767,10 @@ internal u32 chopped_line_list_find_position(chopped_line_list list, u32 p)
     return list.count - 1;
 }
 
-internal void caret_step_step_line_columns(rained_buffer *buffer, caret *caret, u32 count)
+internal void caret_step_line_columns(rained_buffer *buffer, caret *caret, u32 count)
 {
-    u32 c = 0;
-    while(c < count && caret->position != buffer->text_size)
-    {
-        if(buffer->text[caret->position] == '\r')
-        {
-            break;
-        }
-        caret->position++;
-        c++;
-    }
+    u32 line_end = find_line_end(buffer, caret->position);
+    caret->position = min(line_end, caret->position + count);
 }
 
 internal void caret_move_down_chopped(rained_view *view, caret *caret)
@@ -857,10 +781,10 @@ internal void caret_move_down_chopped(rained_view *view, caret *caret)
     if(line_ind < list.count)
     {
         caret->position = list.lines[line_ind].pos_in_text;
-        caret_step_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[line_ind].length));
+        caret_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[line_ind].length));
         return;
     }
-    caret_move_to_next_line(view->buffer, caret);
+    find_line_next(view->buffer, &caret->position);
     caret_go_to_column(view, caret, caret->wish_column);
 }
 
@@ -873,14 +797,14 @@ internal void caret_move_up_chopped(rained_view *view, caret *caret)
     {
         line_ind--;
         caret->position = list.lines[line_ind].pos_in_text;
-        caret_step_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[line_ind].length));
+        caret_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[line_ind].length));
         return;
     }
-    caret_move_to_prev_line(view->buffer, caret);
-    caret_move_to_line_start(view->buffer, caret);
+    caret->position = find_line_prev(view->buffer, caret->position);
+    caret->position = find_line_start(view->buffer, caret->position);
     list = chop_lines(view->buffer, view->width_cells, caret->position, -1, 1, global_state.frame_arena);
     caret->position = list.lines[list.count - 1].pos_in_text;
-    caret_step_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[list.count - 1].length));
+    caret_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[list.count - 1].length));
 }
 
 typedef struct lister_item lister_item;

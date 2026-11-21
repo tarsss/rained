@@ -371,6 +371,14 @@ typedef struct
 
 } highlight_token_array;
 
+typedef enum line_end_format
+{
+    text_line_end_format_crlf,
+    text_line_end_format_lf,
+    text_line_end_format_cr,
+
+} line_end_format;
+
 typedef struct rained_buffer rained_buffer;
 struct rained_buffer
 {
@@ -391,6 +399,8 @@ struct rained_buffer
     text_edit           *patch_edits;
     text_edit           *schedule_edits;
     undo_buffer_entry   *undo_buffer_position;
+
+    line_end_format     line_end_format;
 
     arena               *tokens_arena;
     highlight_token_array tokens;

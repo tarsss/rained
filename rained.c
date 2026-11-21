@@ -515,6 +515,31 @@ internal rained_buffer *open_empty_buffer(rained_state *state)
     return buffer;
 }
 
+internal line_end_format line_end_format_from_text(string text, u32 max_bytes_to_scan)
+{
+    for(u32 i = 0; i < min(text.length, max_bytes_to_scan); i++)
+    {
+        c8 c = text.p[i];
+        if(c == '\n')
+        {
+            return text_line_end_format_lf;
+        }
+        if(c == '\r')
+        {
+            if(i < text.length)
+            {
+                if(text.p[i + 1] == '\n')
+                {
+                    return text_line_end_format_crlf;
+                }
+            }
+            assert(0);
+            return text_line_end_format_cr;
+        }
+    }
+    return text_line_end_format_crlf;
+}
+
 internal rained_buffer *open_buffer_from_file(rained_state *state, string path)
 {
     arena *text_arena = arena_alloc(gb(1), 0);
@@ -530,6 +555,7 @@ internal rained_buffer *open_buffer_from_file(rained_state *state, string path)
         .arena1 = arena_alloc(gb(1), mb(1)),
         .tokens_arena = arena_alloc(gb(1), mb(1)),
     };
+    buffer->line_end_format = line_end_format_from_text(buffer->text_string, kb(4));
     sll_push(state->buffers, buffer);
     return buffer;
 }
@@ -1786,12 +1812,29 @@ internal renderer_command *draw(rained_input *input)
             }
             else if(e.character == '\r')
             {
-                char line_end[2] = { '\r', '\n' };
-                string insert = (string)
+                string insert;
+                switch(view->buffer->line_end_format)
                 {
-                    .p = line_end,
-                    .length = 2
-                };
+                    case text_line_end_format_crlf:
+                    {
+                        char line_end[2] = { '\r', '\n' };
+                        insert = (string) { .p = line_end, .length = 2 };
+                        break;
+                    }
+                    case text_line_end_format_lf:
+                    {
+                        char line_end[1] = { '\n' };
+                        insert = (string) { .p = line_end, .length = 1 };
+                        break;
+                    }
+                    case text_line_end_format_cr:
+                    {
+                        char line_end[1] = { '\r' };
+                        insert = (string) { .p = line_end, .length = 1 };
+                        break;
+                    }
+                }
+
                 carets_insert_or_replace_selection_with_string(view, insert);
                 carets_indent(view);
             }

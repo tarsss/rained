@@ -533,7 +533,6 @@ internal line_end_format line_end_format_from_text(string text, u32 max_bytes_to
                     return text_line_end_format_crlf;
                 }
             }
-            assert(0);
             return text_line_end_format_cr;
         }
     }
@@ -1817,20 +1816,17 @@ internal renderer_command *draw(rained_input *input)
                 {
                     case text_line_end_format_crlf:
                     {
-                        char line_end[2] = { '\r', '\n' };
-                        insert = (string) { .p = line_end, .length = 2 };
+                        insert = string_lit("\r\n");
                         break;
                     }
                     case text_line_end_format_lf:
                     {
-                        char line_end[1] = { '\n' };
-                        insert = (string) { .p = line_end, .length = 1 };
+                        insert = string_lit("\n");
                         break;
                     }
                     case text_line_end_format_cr:
                     {
-                        char line_end[1] = { '\r' };
-                        insert = (string) { .p = line_end, .length = 1 };
+                        insert = string_lit("\r");
                         break;
                     }
                 }

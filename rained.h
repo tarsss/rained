@@ -444,7 +444,7 @@ internal void os_mem_reserve(u64 size, void **address);
 internal void os_mem_commit(void *reserved, u64 size);
 internal void os_mem_free(void *base);
 internal u64 os_time_us();
-internal void *os_read_file(char *path, u32 *out_size, arena_t *arena);
+internal void *os_read_file(char *path, u64 *out_size, arena_t *arena);
 internal void os_write_file(char *path, void *stuff, u64 size_bytes);
 internal void *os_create_spall_file();
 internal b32 os_write_spall_file(void *spall_file, void *data, u32 length);

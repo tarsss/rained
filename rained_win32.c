@@ -99,9 +99,8 @@ internal void d3d11_write_buffer(ID3D11Resource *buffer, void *data, u64 size)
     ID3D11DeviceContext_Unmap(device_context, buffer, 0);
 }
 
-internal void *os_read_file(char *path, u32 *out_size, arena_t *arena)
+internal void *os_read_file(char *path, u64 *out_size, arena_t *arena)
 {
-    // note: will fail if filesize is over 32bits/4 gigs
     HANDLE fileHandle = CreateFileA(path, 
                         GENERIC_READ, 
                         FILE_SHARE_READ,
@@ -110,20 +109,17 @@ internal void *os_read_file(char *path, u32 *out_size, arena_t *arena)
                         FILE_ATTRIBUTE_NORMAL, 
                         0);
     win32_assert();
-    u32 size = GetFileSize(fileHandle, 0 /*64 bit size pointer goes here*/);
 
-    if(out_size)
-    {
-        *out_size = size;
-    }
-    
-    assert(size != 0);
-    void *buffer = arena_push(arena, size, 64);
+    LARGE_INTEGER size;
+    assert(GetFileSizeEx(fileHandle, &size));
+    *out_size = size.QuadPart;
+
+    void *buffer = arena_push(arena, size.QuadPart, 64);
     win32_assert();
                                 
     ReadFile(fileHandle,
              buffer,
-             size,
+             size.QuadPart,
              0,
              0);
     win32_assert();

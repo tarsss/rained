@@ -541,8 +541,19 @@ internal line_end_format line_end_format_from_text(string text, u32 max_bytes_to
 
 internal rained_buffer *open_buffer_from_file(rained_state *state, string path)
 {
+    // no two buffers into a single file
+    rained_buffer *b = state->buffers;
+    while(b)
+    {
+        if(path_match(b->path, path))
+        {
+            return b;
+        }
+        b = b->next;
+    }
+
     arena *text_arena = arena_alloc(gb(1), 0);
-    u32 file_size = 0;
+    u64 file_size = 0;
     char *text = os_read_file(path.p, &file_size, text_arena);
     rained_buffer *buffer = arena_push_struct_zero(state->forever_arena, rained_buffer);
     *buffer = (rained_buffer)

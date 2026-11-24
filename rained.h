@@ -314,6 +314,10 @@ struct renderer_command
             u32 vsync_line_position;
             i32 pointer_x;
             i32 pointer_y;
+            u32 padding_left;
+            u32 padding_right;
+            u32 padding_top;
+            u32 padding_bottom;
         } code_view;
         struct
         {
@@ -430,6 +434,10 @@ struct rained_view
     b32                 fit_caret;
     u32                 width_cells;
     u32                 height_cells;
+    u32                 padding_left;
+    u32                 padding_right;
+    u32                 padding_top;
+    u32                 padding_bottom;
 };
 
 typedef struct rained_tile rained_tile;

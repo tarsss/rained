@@ -922,6 +922,10 @@ void __stdcall WinMainCRTStartup()
         u32 cell_height;
         u32 num_cells_x;
         u32 num_cells_y;
+        u32 padding_left;
+        u32 padding_right;
+        u32 padding_top;
+        u32 padding_bottom;
         u32 atlas_width_glyphs;
         i32 view_offset_pixels;
         u32 vsync_line_position;
@@ -1089,6 +1093,10 @@ void __stdcall WinMainCRTStartup()
                 .cell_height = cmd->code_view.font.glyph_height,
                 .num_cells_x = cmd->code_view.num_cells_x,
                 .num_cells_y = cmd->code_view.num_cells_y,
+                .padding_left = cmd->code_view.padding_left,
+                .padding_right = cmd->code_view.padding_right,
+                .padding_top = cmd->code_view.padding_top,
+                .padding_bottom = cmd->code_view.padding_bottom,
                 .atlas_width_glyphs = cmd->code_view.font.atlas_width_glyphs,
                 .view_offset_pixels = cmd->code_view.view_offset_pixels,
                 .vsync_line_position = cmd->code_view.vsync_line_position,

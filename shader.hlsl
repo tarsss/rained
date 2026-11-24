@@ -20,6 +20,10 @@ cbuffer cb : register(b0)
     uint cell_height;
     uint num_cells_x;
     uint num_cells_y;
+    int padding_left;
+    int padding_right;
+    int padding_top;
+    int padding_bottom;
     uint atlas_width_glyphs;
     int view_offset_pixels;
     uint vsync_line_position;
@@ -50,8 +54,16 @@ float4 unpack_color(int rgba)
 void shader_cs(int2 thread_id : SV_DispatchThreadID)
 {
     int2 pixel_pos = thread_id + int2(rect_min_x, rect_min_y);
+
     if(pixel_pos.x < 0 || pixel_pos.y < 0 || pixel_pos.x >= rect_max_x || pixel_pos.y >= rect_max_y)
     {
+        return;
+    }
+
+    if(pixel_pos.x < rect_min_x + padding_left || pixel_pos.x > rect_max_x - padding_right || 
+       pixel_pos.y < rect_min_y + padding_top || pixel_pos.y > rect_max_y - padding_bottom)
+    {
+        output[pixel_pos] = float4(0,0,0,0);
         return;
     }
 
@@ -83,6 +95,9 @@ void shader_cs(int2 thread_id : SV_DispatchThreadID)
 
     uint2 offset_pixel_pos = thread_id;
     offset_pixel_pos.y += view_offset_pixels;
+
+    offset_pixel_pos.x -= padding_left;
+    offset_pixel_pos.y -= padding_top;
     
     uint cell_index = get_cell_index(offset_pixel_pos);
     cell c = cells[cell_index];

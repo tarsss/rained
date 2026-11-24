@@ -746,8 +746,11 @@ internal u32 find_line_prev(rained_buffer *buffer, u32 p)
         return p;
     }
     p = find_line_start(buffer, p);
-    p--;
-    p = find_line_start(buffer, p);
+    if(p)
+    {
+        p--;
+        p = find_line_start(buffer, p);
+    }
     return p;
 }
 
@@ -907,21 +910,29 @@ internal lister_item *lister_get_items_for_rendering(rained_view *view)
 internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount, b32 is_focused)
 {
     PROFILE_BEGIN("draw_view");
-
+    
     u32 cell_width = global_state.font.glyph_width;
     u32 cell_height = global_state.font.glyph_height;
-    view->width_cells = (ctx->rect.max_x - ctx->rect.min_x + cell_width - 1) / cell_width;
-    view->height_cells = (ctx->rect.max_y - ctx->rect.min_y + cell_height - 1) / cell_height + 1;
+
+    view->padding_left    = cell_width;
+    view->padding_right   = 0;
+    view->padding_top     = 0;
+    view->padding_bottom  = 0;
     
+    view->width_cells = (ctx->rect.max_x - ctx->rect.min_x - view->padding_left - view->padding_right + cell_width - 1) / cell_width;
+    view->height_cells = (ctx->rect.max_y - ctx->rect.min_y - view->padding_top - view->padding_bottom + cell_height - 1) / cell_height + 1;
+    
+    #if 1
     {
-        u32 cell_count = view->width_cells; 
+        u32 width_cells = (ctx->rect.max_x - ctx->rect.min_x + cell_width - 1) / cell_width;
+        u32 cell_count = width_cells; 
         cell *cells = arena_push(global_state.frame_arena, cell_count * sizeof(cell), 64);
     
         for(u32 i = 0; i < cell_count; i++)
         {
             cells[i] = (cell) 
             {
-                .bg_color = 0x00545e52 / 2
+                .bg_color = 0
             };
         }
 
@@ -930,13 +941,14 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
         u32 column = caret_get_column(view, &view->carets[0]);
         string title = string_push_format(global_state.frame_arena, "%s (%d,%d)", view->buffer->path.p, line, column);
 
+        u32 padding = 1;
         for(u32 j = 0; j < title.length; j++)
         {
-            cells[j] = (cell) 
+            cells[j + padding] = (cell) 
             { 
                 .atlas_index = title.p[j] - 32,
-                .text_color = d_color_text,
-                .bg_color = 0x00545e52 / 2,
+                .text_color = 0x00928374,
+                .bg_color = 0,
             };
         }
 
@@ -958,7 +970,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
             {
                 .font = global_state.font,
                 .cells = cells,
-                .num_cells_x = view->width_cells,
+                .num_cells_x = width_cells,
                 .num_cells_y = 1,
                 .view_offset_pixels = 0.0f,
                 .vsync_line_position = os_time_us() / 1000 % ctx->screen_w,
@@ -967,6 +979,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
 
         ctx->rect.min_y = title_height;
     }
+    #endif
 
     if(view->fit_caret)
     {
@@ -1257,6 +1270,10 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
             .num_cells_y = view->height_cells,
             .view_offset_pixels = view->y_offset_pixels < 0.0f ? view->y_offset_pixels : (i32)view->y_offset_pixels % cell_height,
             .vsync_line_position = os_time_us() / 1000 % ctx->screen_w,
+            .padding_left = view->padding_left,
+            .padding_right = view->padding_right,
+            .padding_top = view->padding_top,
+            .padding_bottom = view->padding_bottom,
         }
     });
     PROFILE_END();
@@ -1335,6 +1352,8 @@ internal u32 tile_screen_pos_to_view_buffer_text_pos(rained_tile *tile, i32 scre
 {
     screen_y -= global_state.font.glyph_height;
     screen_y += tile->view->y_offset_pixels;
+    screen_y -= tile->view->padding_top;
+    screen_x -= tile->view->padding_left;
     i32 pos_column = max(0, (screen_x - tile->rect.min_x) / (i32)global_state.font.glyph_width);
     i32 pos_line = max(0, (screen_y - tile->rect.min_y) / (i32)global_state.font.glyph_height);
     u32 view_line_p = find_line(tile->view->buffer, tile->view->line_index, &tile->view->line_index);

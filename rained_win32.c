@@ -511,6 +511,14 @@ LRESULT window_callback(HWND window,
             b32 is_down  = !(lParam & (1 << 31));
 
             u16 code = (u8)wParam;
+            b32 ext = lParam & 0x01000000;
+
+            switch(code)
+            {
+                case VK_SHIFT:      code = ext ? KEY_RSHIFT : KEY_LSHIFT; break;
+                case VK_CONTROL:    code = ext ? KEY_RCTRL : KEY_LCTRL; break;
+                case VK_MENU:       code = ext ? KEY_RALT : KEY_LALT; break;
+            }  
             
             if(GetKeyState(VK_SHIFT) & 0x8000)
             {
@@ -526,7 +534,7 @@ LRESULT window_callback(HWND window,
             {
                 code |= MODIFIER_ALT;
             }
-            
+
             input_queue[input_queue_count] = (input_event)
             {
                 .type = INPUT_EVENT_KEY,

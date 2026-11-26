@@ -939,7 +939,18 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
         // note: expecting a null terminated path string obv. also no cache etc etc
         u32 line = find_line_index(view->buffer, view->carets[0].position);
         u32 column = caret_get_column(view, &view->carets[0]);
-        string title = string_push_format(global_state.frame_arena, "%s (%d,%d)", view->buffer->path.p, line, column);
+
+        string le = { 0 };
+        switch(view->buffer->line_end_format)
+        {
+            case text_line_end_format_crlf: le = string_lit("crlf"); break;
+            case text_line_end_format_lf:   le = string_lit("lf"); break;
+            case text_line_end_format_cr:   le = string_lit("cr"); break;
+        }
+        u32 perc = view->carets[0].position * 100 / max(view->buffer->text_size, 1);
+        string s2 = string_push_format(global_state.frame_arena, "%d%% %s", perc, le.p);
+
+        string title = string_push_format(global_state.frame_arena, "%s %d:%d", view->buffer->path.p, line, column, s2.p);
 
         u32 padding = 1;
         for(u32 j = 0; j < title.length; j++)
@@ -1642,7 +1653,7 @@ internal renderer_command *draw(rained_input *input)
     {
         input_event e = input->input_queue[i];
 
-        if(e.is_down && (u8)e.code == KEY_SHIFT)
+        if(e.is_down && ((u8)e.code == KEY_LSHIFT || (u8)e.code == KEY_LSHIFT))
         {
             for(u32 i = 0; i < view->num_carets; i++)
             {
@@ -1700,7 +1711,8 @@ internal renderer_command *draw(rained_input *input)
                     rained_buffer *b = open_empty_buffer(&global_state);
                     tile_push_view(global_state.focused_tile, b);
                 }
-                else if(e.code == ('P' | MODIFIER_CTRL))
+                else if(e.code == ('P' | MODIFIER_CTRL) ||
+                        e.code == KEY_APPS)
                 {
                     // note: listen, i don't know what am do i want to do ui-wise right now. we just open a buffer, and we type some text there, and we do something on enter, okay? and then we don't even free the buffer memory, we just leak the whole thing, i dont give a flying fuck, this is my editor
                     rained_buffer *b = open_empty_buffer(&global_state);

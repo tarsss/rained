@@ -1,3 +1,7 @@
+                                                                            // 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78
+
+          // 00 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78
+
 #include "rained.h"
 #include "rained_parse.h"
 #include "rained_parse.c"
@@ -30,7 +34,7 @@ internal u32 caret_get_column_chopped(rained_view *view, caret *caret)
     u32 start = find_line_start(view->buffer, caret->position);
     chopped_line_list list = chop_lines(view->buffer, view->width_cells, start, -1, 1, global_state.frame_arena);
     chopped_line l = list.lines[chopped_line_list_find_position(list, caret->position)];
-    return caret->position - l.pos_in_text;
+    return caret->position - l.pos_in_text + l.indentation;
 }
 
 // todo: we probably don't want overlapping selection ranges, so merge by ranges too?
@@ -628,6 +632,17 @@ internal void tile_pop_view(rained_tile *tile)
     sll_pop(tile->view);
 }
 
+internal u32 count_leading_whitespace(string str, u32 p)
+{
+    u32 c = 0;
+    while(p < str.length && char_is_whitespace(str.p[p]))
+    {
+        p++;
+        c++;
+    }
+    return c;
+}
+
 internal chopped_line_list chop_lines(rained_buffer *buffer, u32 width_cells, u32 start, u32 num_to_chop, u32 num_lines, arena *arena)
 {
     chopped_line_list res = 
@@ -635,52 +650,42 @@ internal chopped_line_list chop_lines(rained_buffer *buffer, u32 width_cells, u3
         .lines = arena_push(arena, 0, 64),
         .count = 0
     };
-    u32 pos = start;
+
     u32 line_start = start;
-    u32 line = 0;
-    while(res.count < num_to_chop && line < num_lines)
+    for(u32 line = 0; line < num_lines && res.count < num_to_chop; line++)
     {
-        if(pos == buffer->text_size)
+        u32 indent = count_leading_whitespace(buffer->text_string, line_start);
+        u32 line_end = find_line_end(buffer, line_start);
+        u32 cut_start = line_start;
+        u32 cut_count = 0;
+
+        while(res.count < num_to_chop)
         {
+            u32 this_indent = (cut_count ? indent : 0);
+            if(this_indent >= width_cells) this_indent = 0;
+            u32 cut_end = min(line_end, cut_start + width_cells - this_indent);
+            
             chopped_line *l = arena_push_struct_noalign(arena, chopped_line);
             *l = (chopped_line)
             {
                 .line_index = line,
-                .pos_in_text = line_start,
-                .length = pos - line_start,
+                .pos_in_text = cut_start,
+                .length = cut_end - cut_start,
+                .indentation = this_indent
             };
             res.count++;
-            break;            
+            cut_count++;
+            cut_start = cut_end;
+            if(cut_start == line_end)
+            {
+                break;
+            }
         }
 
-        char c = buffer->text[pos];
-        if(c == '\n')
-        {
-            chopped_line *l = arena_push_struct_noalign(arena, chopped_line);
-            *l = (chopped_line)
-            {
-                .line_index = line,
-                .pos_in_text = line_start,
-                .length = pos - line_start,
-            };
-            line_start = pos + 1;
-            res.count++;
-            line++;
-        }
-        else if(pos - line_start >= width_cells - 1 && c > 31)
-        {
-            chopped_line *l = arena_push_struct_noalign(arena, chopped_line);
-            *l = (chopped_line)
-            {
-                .line_index = line,
-                .pos_in_text = line_start,
-                .length = pos - line_start,
-            };
-            line_start = pos;
-            res.count++;
-        }
-        pos++;
+        line_start = line_end;
+        find_line_next(buffer, &line_start);
     }
+
     return res;
 }
 
@@ -820,7 +825,7 @@ internal void caret_move_down_chopped(rained_view *view, caret *caret)
     if(line_ind < list.count)
     {
         caret->position = list.lines[line_ind].pos_in_text;
-        caret_step_line_columns(view->buffer, caret, min(caret->wish_column, list.lines[line_ind].length));
+        caret_step_line_columns(view->buffer, caret, min(caret->wish_column - list.lines[line_ind].indentation, list.lines[line_ind].length));
         return;
     }
     find_line_next(view->buffer, &caret->position);
@@ -919,7 +924,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
     view->padding_top     = 0;
     view->padding_bottom  = 0;
     
-    view->width_cells = (ctx->rect.max_x - ctx->rect.min_x - view->padding_left - view->padding_right + cell_width - 1) / cell_width;
+    view->width_cells = (ctx->rect.max_x - ctx->rect.min_x - view->padding_left - view->padding_right + cell_width - 1) / cell_width - 1;
     view->height_cells = (ctx->rect.max_y - ctx->rect.min_y - view->padding_top - view->padding_bottom + cell_height - 1) / cell_height + 1;
     
     #if 1
@@ -1122,7 +1127,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
         for(u32 j = 0; j < min(l->length, view->width_cells); j++)
         {
             char c = view->buffer->text[l->pos_in_text + j];
-            u32 cell_index = j + y * view->width_cells;
+            u32 cell_index = j + l->indentation + y * view->width_cells;
 
             cells[cell_index] = (cell) 
             { 
@@ -1217,7 +1222,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
     
                 for(i32 j = max(t.offset, l->pos_in_text); j < min(l->pos_in_text + l->length, t.offset + t.length); j++)
                 {
-                    i32 x = j - l->pos_in_text;
+                    i32 x = l->indentation + j - l->pos_in_text;
                     u32 cell_index = x + y * view->width_cells;
                     cell *c = &cells[cell_index];
                     c->text_color = color;
@@ -1246,8 +1251,8 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
             
             if(caret->selection_active) 
             {
-                u32 start = max(l->pos_in_text, min(caret->position, caret->selection_pos));
-                u32 end = min((l->pos_in_text + l->length), max(caret->position, caret->selection_pos));
+                u32 start = max(l->pos_in_text, min(caret->position, caret->selection_pos)) + l->indentation;
+                u32 end = min((l->pos_in_text + l->length), max(caret->position, caret->selection_pos)) + l->indentation;
                 for(u32 j = start; j < end; j++)
                 {
                     cells[y * view->width_cells + j - l->pos_in_text].bg_color = d_color_selection;
@@ -1257,7 +1262,7 @@ internal void draw_view(draw_context *ctx, rained_view *view, f32 scroll_amount,
             if(caret->position >= l->pos_in_text && caret->position <= l->pos_in_text + l->length)
             {      
                 found_cell_pos = 1;
-                cell_pos = caret->position - l->pos_in_text + y * view->width_cells;
+                cell_pos = caret->position - l->pos_in_text + y * view->width_cells + l->indentation;
             }
         }
 

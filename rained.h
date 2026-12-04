@@ -222,6 +222,7 @@ typedef struct
     u32 line_index;
     u32 pos_in_text;
     u32 length;
+    u32 indentation;
 
 } chopped_line;
 
